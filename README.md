@@ -1,45 +1,79 @@
-# Swipe to Control 0.9.0
+# Swipe to Control
 
-Swipe inward with two fingers from the right, left, or either edge of the trackpad to open macOS Control Center. The default is the right edge. Both the Dock and menu bar icons are hidden by default.
+Open macOS Control Center with a two-finger swipe from either edge of your trackpad.
 
-## Build and run
+![Deployment target: macOS 13+](https://img.shields.io/badge/macOS-13%2B-555555) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![macOS build](https://github.com/StudentUniversiteta/SwipeToControl/actions/workflows/build.yml/badge.svg)](https://github.com/StudentUniversiteta/SwipeToControl/actions/workflows/build.yml)
 
-Use a Mac with Xcode Command Line Tools and a recent macOS SDK. The deployment target is macOS 13. The original gesture prototype was tested on a MacBook Air M3 running macOS 27.2.
+**[Releases and downloads](https://github.com/StudentUniversiteta/SwipeToControl/releases)** · [Build from source](#building-from-source)
+
+## Features
+
+- Choose the left edge, right edge, or both.
+- Keep Control Center on the right and move Notification Center to the left.
+- Launch at login and choose whether to show the Dock and menu bar icons.
+- Follow the system language or select English or Russian.
+
+## Installation
+
+1. On an Apple Silicon Mac, look for the `arm64` app ZIP under [Releases](https://github.com/StudentUniversiteta/SwipeToControl/releases). If only source code is available, [build the app locally](#building-from-source).
+2. Unzip the archive, move `SwipeToControl.app` to Applications, then open it. Builds made with the included Makefile are ad hoc signed and not notarized by Apple.
+3. In **System Settings → Privacy & Security → Accessibility**, enable Swipe to Control. Use **+** to add it if missing. Reopen the app if the permission status doesn't update.
+4. If you choose **Right** or **Both**, turn off **Notification Center** in **System Settings → Trackpad → More Gestures**. This disables the gesture only. Notifications still arrive.
+
+The deployment target is macOS 13. The original gesture prototype was tested on a MacBook Air M3 running macOS 27.2.
+
+## Usage
+
+Swipe inward with two fingers from the **right edge** by default. Lift both fingers before repeating.
+
+| Swipe from | Left edge | Right edge |
+| --- | --- | --- |
+| Right | Optional Notification Center | Control Center |
+| Left | Control Center | Available for the macOS gesture |
+| Both | Control Center | Control Center |
+
+To use both panels, choose **Right** and enable **Move Notification Center to the left edge**. This option is off by default. If a panel doesn't open, check that **Fn+C** opens Control Center and **Fn+N** opens Notification Center.
+
+Both icons are hidden by default. Open the app again in Finder to change settings or quit. Closing the window keeps gestures active. Use the globe menu to change the language.
+
+## Known limitations
+
+- The pointer may briefly jump when a swipe starts on the MacBook case and crosses onto the trackpad.
+- With **Reduce cursor jumps (Beta)** enabled, one-finger movement from the case may lag or stop responding. Two-finger back and forward navigation in browsers such as Chrome may also be disrupted, even near the center of the trackpad. Turn off the option if either issue occurs.
+- Short or slow horizontal movements near an active edge can feel delayed.
+
+## Building from source
+
+With Xcode Command Line Tools and a recent macOS SDK installed, run these commands from the repository root.
 
 ```sh
 make app
 open build/SwipeToControl.app
 ```
 
-For regular use, run `make install` to build, copy to ~/Applications and open the app. Quit any previous copy first. Use a stable location before granting permissions or enabling launch at login. Local builds are ad hoc signed. Rebuilding may require granting access again.
+For regular use, quit any running copy and run `make install` to build and open the app in `~/Applications`. Rebuilding may require granting Accessibility access again.
 
-1. Verify that Fn+C opens Control Center and Fn+N opens Notification Center.
-2. In the first-run window, open Accessibility settings under Privacy & Security. Add the app with the + button if necessary, enable it and return to the app. If access does not update, quit and reopen.
-3. For Right or Both, turn off Notification Center in System Settings → Trackpad → More Gestures. Notifications remain enabled.
-4. Choose Right and enable “Move Notification Center to the left edge” to open Notification Center with an inward swipe from the left. This switch is off by default and ignored in Left and Both modes. Left and Both assign the left edge to Control Center.
-5. Swipe inward with two fingers. For the custom recognizer, start one finger in the outer 14% of the trackpad and the other within the same outer 35%. Move both inward by about 5% of the pad width within 0.55 seconds. Lift both fingers before repeating.
+Run `make test` for simulated contacts and synthetic Core Graphics event sequences on macOS. Tests do not install a global event tap or send input to other apps.
 
-**Reduce cursor jumps (Beta)** is experimental and off by default. It tries to keep the pointer steady when swiping from the MacBook case onto the trackpad.
+## How it works
 
-The globe menu in the upper right lets you choose **System Default**, **English**, or **Русский**. The default follows the macOS language and falls back to English for unsupported languages. Changes apply immediately and persist across launches. A banner at the top explains when Accessibility access is missing.
+The SwiftUI and AppKit interface uses a C callback to read the default trackpad through Apple's private MultitouchSupport framework. Compatibility may change with macOS updates. The app has no third-party dependencies, telemetry, network requests or persistent touch history.
 
-Open the running app again in Finder or click its optional menu bar icon to change settings or quit. Closing the window keeps the listener running. Login registration uses macOS Login Items and may need approval in System Settings.
+<details>
+<summary>Gesture recognition and event handling</summary>
 
-## Known limitations
+Start one finger within the outer 14% of the trackpad and the other within the outer 35% on the same side. Move both inward by about 5% of the pad width within 0.55 seconds.
 
-- The pointer may briefly jump when a swipe starts on the MacBook case and crosses onto the trackpad.
-- With **Reduce cursor jumps (Beta)** enabled, one-finger movement from the case may lag or stop responding. Two-finger back and forward navigation in browsers such as Chrome may also be disrupted, even near the center of the trackpad. Turn off the option if either issue occurs.
+The scroll filter activates once two contacts qualify. It queues up to 128 events for up to 560 ms. A match discards the queue, suppresses remaining scroll and momentum events, and sends Fn+C or Fn+N once. Rejected gestures replay queued events in order.
 
-## Implementation and limits
+A confirmed swipe restores the pointer position recorded at first contact and suppresses movement until lift, with a 1.5-second safety timeout. Touch frames and pointer events arrive independently, so the cursor can move briefly before recognition.
 
-SwiftUI and AppKit provide the interface. A C callback reads the default device through Apple's private MultitouchSupport framework. The scroll event tap stays disabled until two contacts qualify for an edge swipe. It switches off on rejection, a new unrelated touch, or the end of momentum. A timeout covers missing end events. During recognition it temporarily queues phased trackpad scroll events while an edge swipe is undecided. A match discards the queue, filters the remaining scroll and momentum, and sends Fn+C or Fn+N once. Rejected gestures replay queued events in order. Short or slow horizontal movements starting at an enabled edge can therefore feel delayed. The queue is bounded to 128 events and times out after 560 ms.
+</details>
 
-The recognizer remembers the pointer position at first contact. A confirmed swipe restores that position and suppresses pointer movement until lift, with a 1.5-second safety timeout. A brief shift is possible before recognition. Touch frames and scroll events arrive independently. Timing, simultaneous pointing devices, browser navigation and private framework compatibility need hardware testing on each macOS release. No third-party libraries, telemetry, network requests or persistent touch history.
+## Uninstall
 
-Run `make test` for simulated contacts and, on macOS, synthetic Core Graphics scroll sequences. Tests do not install a global tap or send input to other apps.
+Disable launch at login, quit the app, remove its Accessibility permission and move it to the Trash. Restore the macOS Notification Center gesture if desired.
 
-## Remove
+## License
 
-Disable launch at login, quit from settings, remove the Accessibility grant and trash the app. Restore the Notification Center gesture if desired.
-
-[MIT license](LICENSE)
+[MIT](LICENSE)
