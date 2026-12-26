@@ -6,6 +6,10 @@ Open macOS Control Center with a two-finger swipe from either edge of your track
 
 **[Releases and downloads](https://github.com/StudentUniversiteta/SwipeToControl/releases)** · [Build from source](#building-from-source)
 
+<p align="center">
+  <img src="docs/settings.webp" width="460" alt="Swipe to Control settings with Control Center on the right edge and Notification Center on the left">
+</p>
+
 ## Features
 
 - Choose the left edge, right edge, or both.
